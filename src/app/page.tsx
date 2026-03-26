@@ -1,65 +1,199 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useCallback } from "react";
+import { motion } from "framer-motion";
+import { Download, Save, FileText, Menu } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { InvoiceForm } from "@/components/invoice-form";
+import { InvoicePreview } from "@/components/invoice-preview";
+import { InvoiceList } from "@/components/invoice-list";
+import { useInvoices } from "@/hooks/use-invoices";
+import { createEmptyInvoice } from "@/types/invoice";
+import type { InvoiceData } from "@/types/invoice";
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+  const { invoices, saveInvoice, deleteInvoice, loaded } = useInvoices();
+  const [currentInvoice, setCurrentInvoice] = useState<InvoiceData>(createEmptyInvoice());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const handleSelect = useCallback(
+    (id: string) => {
+      const inv = invoices.find((i) => i.id === id);
+      if (inv) {
+        setCurrentInvoice(inv);
+        setSelectedId(id);
+        setSidebarOpen(false);
+      }
+    },
+    [invoices]
+  );
+
+  const handleNew = useCallback(() => {
+    const newInv = createEmptyInvoice();
+    setCurrentInvoice(newInv);
+    setSelectedId(null);
+    setSidebarOpen(false);
+  }, []);
+
+  const handleSave = useCallback(() => {
+    saveInvoice(currentInvoice);
+    setSelectedId(currentInvoice.id);
+    toast.success("Invoice saved");
+  }, [currentInvoice, saveInvoice]);
+
+  const handleDelete = useCallback(
+    (id: string) => {
+      deleteInvoice(id);
+      if (selectedId === id) {
+        handleNew();
+      }
+      toast.success("Invoice deleted");
+    },
+    [deleteInvoice, selectedId, handleNew]
+  );
+
+  const handleDownloadPDF = useCallback(() => {
+    window.print();
+    toast.success("Print dialog opened — save as PDF");
+  }, []);
+
+  if (!loaded) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  const sidebar = (
+    <div className="w-full h-full flex flex-col">
+      <div className="p-4 border-b">
+        <div className="flex items-center gap-2">
+          <FileText className="h-5 w-5 text-primary" />
+          <h1 className="font-bold text-lg">InvoiceFlow</h1>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <p className="text-xs text-muted-foreground mt-0.5">Professional invoices, instantly</p>
+      </div>
+      <div className="flex-1 overflow-y-auto p-3">
+        <InvoiceList
+          invoices={invoices}
+          selectedId={selectedId}
+          onSelect={handleSelect}
+          onNew={handleNew}
+          onDelete={handleDelete}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-screen overflow-hidden">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex w-72 border-r bg-card flex-col shrink-0">
+        {sidebar}
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Header */}
+        <header className="border-b bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+          <div className="flex items-center justify-between px-4 h-14">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden h-9 w-9"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+              <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+                <SheetContent side="left" className="w-72 p-0">
+                  {sidebar}
+                </SheetContent>
+              </Sheet>
+
+              <div className="lg:hidden flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                <span className="font-bold">InvoiceFlow</span>
+              </div>
+
+              <span className="hidden lg:inline text-sm text-muted-foreground">
+                {currentInvoice.invoiceNumber}
+                {selectedId ? " (saved)" : " (unsaved)"}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handleSave}>
+                <Save className="h-4 w-4 mr-1.5" /> Save
+              </Button>
+              <Button size="sm" onClick={handleDownloadPDF}>
+                <Download className="h-4 w-4 mr-1.5" /> PDF
+              </Button>
+              <ThemeToggle />
+            </div>
+          </div>
+        </header>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="lg:hidden p-4">
+            <Tabs defaultValue="edit">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="edit">Edit</TabsTrigger>
+                <TabsTrigger value="preview">Preview</TabsTrigger>
+              </TabsList>
+              <TabsContent value="edit" className="mt-4">
+                <InvoiceForm invoice={currentInvoice} onChange={setCurrentInvoice} />
+              </TabsContent>
+              <TabsContent value="preview" className="mt-4">
+                <InvoicePreview invoice={currentInvoice} />
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          <div className="hidden lg:grid lg:grid-cols-2 gap-6 p-6 h-full">
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.3 }}
+              className="overflow-y-auto pr-2"
+            >
+              <InvoiceForm invoice={currentInvoice} onChange={setCurrentInvoice} />
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.3, delay: 0.1 }}
+              className="overflow-y-auto"
+            >
+              <div className="sticky top-0">
+                <InvoicePreview invoice={currentInvoice} />
+              </div>
+            </motion.div>
+          </div>
         </div>
       </main>
+
+      <style jsx global>{`
+        @media print {
+          body * { visibility: hidden; }
+          #invoice-preview, #invoice-preview * { visibility: visible; }
+          #invoice-preview {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            padding: 40px;
+          }
+        }
+      `}</style>
     </div>
   );
 }
